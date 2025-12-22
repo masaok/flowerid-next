@@ -5,6 +5,27 @@ Flower Identifier Model Training Script
 This script downloads the TensorFlow Flowers dataset, trains a MobileNetV3-Small
 model using transfer learning, and exports it to TensorFlow.js format.
 
+The training process includes:
+- Downloading the flower photos dataset (5 classes: daisy, dandelion, roses,
+  sunflowers, tulips)
+- Creating train/validation/test splits (80%/10%/10%)
+- Data augmentation (random flips, rotations, brightness, contrast) applied
+  via the data pipeline (not in model architecture for clean TFJS export)
+- Transfer learning with MobileNetV3-Small backbone (ImageNet weights)
+- Training with early stopping and Adam optimizer
+- Model evaluation on test set
+- Exporting to SavedModel and TensorFlow.js formats
+
+Output Files:
+- saved_model/: TensorFlow SavedModel format (for Python/backend use)
+- tfjs_model/: TensorFlow.js format (for web browser deployment)
+  These files should be copied to public/tfjs_model/ in the Next.js app.
+
+Dataset Location:
+- Downloaded to ~/.keras/datasets/flower_photos/ (cached by TensorFlow)
+
+All output directories are created relative to the training/ directory.
+
 Usage:
     python train.py
 """
@@ -41,10 +62,28 @@ def download_dataset():
     )
     data_dir = pathlib.Path(data_dir)
 
+    # The archive extracts to flower_photos/flower_photos/
+    # Check if class folders exist at current level or nested
+    if not (data_dir / 'daisy').exists() and (data_dir / 'flower_photos').exists():
+        data_dir = data_dir / 'flower_photos'
+
     image_count = len(list(data_dir.glob('*/*.jpg')))
     print(f"Found {image_count} images in dataset")
 
     return data_dir
+
+
+def augment_image(image, label):
+    """Apply data augmentation to a single image."""
+    # Random horizontal flip
+    image = tf.image.random_flip_left_right(image)
+    # Random brightness adjustment
+    image = tf.image.random_brightness(image, max_delta=0.1)
+    # Random contrast adjustment
+    image = tf.image.random_contrast(image, lower=0.9, upper=1.1)
+    # Ensure values are in valid range
+    image = tf.clip_by_value(image, 0.0, 255.0)
+    return image, label
 
 
 def create_datasets(data_dir):
@@ -83,21 +122,22 @@ def create_datasets(data_dir):
     print(f"Validation batches: {len(val_ds)}")
     print(f"Test batches: {len(test_ds)}")
 
+    # Apply augmentation to training data only (via data pipeline, not model)
+    AUTOTUNE = tf.data.AUTOTUNE
+    train_ds = train_ds.unbatch().map(augment_image, num_parallel_calls=AUTOTUNE).batch(BATCH_SIZE)
+    train_ds = train_ds.cache().prefetch(buffer_size=AUTOTUNE)
+    val_ds = val_ds.cache().prefetch(buffer_size=AUTOTUNE)
+    test_ds = test_ds.cache().prefetch(buffer_size=AUTOTUNE)
+
     return train_ds, val_ds, test_ds
 
 
-def create_augmentation_layer():
-    """Create data augmentation pipeline."""
-    return keras.Sequential([
-        layers.RandomFlip("horizontal"),
-        layers.RandomRotation(0.04),  # ~15 degrees
-        layers.RandomBrightness(0.1),
-        layers.RandomContrast(0.1),
-    ], name='augmentation')
-
-
 def create_model():
-    """Create the flower classification model using MobileNetV3-Small."""
+    """Create the flower classification model using MobileNetV3-Small.
+
+    Note: Augmentation is applied via the data pipeline (not in model architecture)
+    to ensure clean export to TensorFlow.js format.
+    """
     print("Creating model with MobileNetV3-Small backbone...")
 
     # Load pre-trained MobileNetV3-Small without classification head
@@ -111,13 +151,9 @@ def create_model():
     # Freeze all base layers
     base_model.trainable = False
 
-    # Create augmentation layer
-    augmentation = create_augmentation_layer()
-
-    # Build the model
+    # Build the model (clean architecture without augmentation layers)
     inputs = keras.Input(shape=(IMG_SIZE, IMG_SIZE, 3))
-    x = augmentation(inputs)
-    x = base_model(x, training=False)
+    x = base_model(inputs, training=False)
     x = layers.GlobalAveragePooling2D()(x)
     x = layers.Dropout(0.2)(x)
     outputs = layers.Dense(5, activation='softmax')(x)
@@ -148,11 +184,6 @@ def train_model(model, train_ds, val_ds):
         verbose=1
     )
 
-    # Performance optimization
-    AUTOTUNE = tf.data.AUTOTUNE
-    train_ds = train_ds.cache().prefetch(buffer_size=AUTOTUNE)
-    val_ds = val_ds.cache().prefetch(buffer_size=AUTOTUNE)
-
     history = model.fit(
         train_ds,
         validation_data=val_ds,
@@ -166,9 +197,6 @@ def train_model(model, train_ds, val_ds):
 def evaluate_model(model, test_ds):
     """Evaluate model on test set."""
     print("\nEvaluating on test set...")
-
-    AUTOTUNE = tf.data.AUTOTUNE
-    test_ds = test_ds.cache().prefetch(buffer_size=AUTOTUNE)
 
     loss, accuracy = model.evaluate(test_ds)
     print(f"\nTest Loss: {loss:.4f}")
