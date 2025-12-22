@@ -9,7 +9,11 @@ export interface UseCameraReturn {
   error: string | null;
   startCamera: () => Promise<void>;
   stopCamera: () => void;
-  captureImage: () => string | null;
+  captureImage: (
+    cropToCircle?: boolean,
+    circleSizeCss?: number,
+    marginPercent?: number
+  ) => string | null;
 }
 
 /**
@@ -134,31 +138,90 @@ export function useCamera(): UseCameraReturn {
   }, []);
 
   /**
-   * Capture the current video frame as a base64 data URL
+   * Capture the current video frame as a base64 data URL.
+   * Optionally crops to a center square matching the viewfinder circle.
+   *
+   * @param cropToCircle - If true, crops to the circle guide area + margin
+   * @param circleSizeCss - The CSS size of the circle guide in pixels (default 256)
+   * @param marginPercent - Extra margin around circle as percentage (default 0.1 = 10%)
    */
-  const captureImage = useCallback((): string | null => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
+  const captureImage = useCallback(
+    (
+      cropToCircle: boolean = false,
+      circleSizeCss: number = 256,
+      marginPercent: number = 0.1
+    ): string | null => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
 
-    if (!video || !canvas || !isReady) {
-      return null;
-    }
+      if (!video || !canvas || !isReady) {
+        return null;
+      }
 
-    // Set canvas size to match video
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        return null;
+      }
 
-    // Draw current video frame to canvas
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return null;
-    }
+      if (!cropToCircle) {
+        // Full frame capture
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      } else {
+        // Calculate crop region based on object-cover behavior
+        const videoW = video.videoWidth;
+        const videoH = video.videoHeight;
+        const displayW = video.clientWidth;
+        const displayH = video.clientHeight;
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        // object-cover scales to cover the container while maintaining aspect ratio
+        const videoAspect = videoW / videoH;
+        const displayAspect = displayW / displayH;
 
-    // Convert to data URL (JPEG for smaller size)
-    return canvas.toDataURL('image/jpeg', 0.9);
-  }, [isReady]);
+        // Calculate scale factor based on which dimension fills the display
+        const scale =
+          videoAspect > displayAspect
+            ? videoH / displayH // Video wider - height matches
+            : videoW / displayW; // Video taller - width matches
+
+        // Circle size in video pixels (with margin)
+        const circleSizeWithMargin = circleSizeCss * (1 + marginPercent);
+        const cropSizeVideo = circleSizeWithMargin * scale;
+
+        // Center of the crop region in video coordinates
+        const centerX = videoW / 2;
+        const centerY = videoH / 2;
+
+        // Crop region bounds
+        const cropX = Math.max(0, centerX - cropSizeVideo / 2);
+        const cropY = Math.max(0, centerY - cropSizeVideo / 2);
+        const cropW = Math.min(cropSizeVideo, videoW - cropX);
+        const cropH = Math.min(cropSizeVideo, videoH - cropY);
+
+        // Output as square
+        const outputSize = Math.round(cropSizeVideo);
+        canvas.width = outputSize;
+        canvas.height = outputSize;
+
+        ctx.drawImage(
+          video,
+          cropX,
+          cropY,
+          cropW,
+          cropH,
+          0,
+          0,
+          outputSize,
+          outputSize
+        );
+      }
+
+      // Convert to data URL (JPEG for smaller size)
+      return canvas.toDataURL('image/jpeg', 0.9);
+    },
+    [isReady]
+  );
 
   // Cleanup on unmount
   useEffect(() => {
