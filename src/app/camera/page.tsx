@@ -5,14 +5,14 @@ import Link from 'next/link';
 import { CameraView } from '@/components/CameraView';
 import { ResultCard, PredictionResult } from '@/components/ResultCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { loadModel, predict, isModelLoaded } from '@/lib/model';
+import { loadModel, predict, isModelLoaded, type PredictionResults } from '@/lib/model';
 
 type CameraState = 'idle' | 'captured' | 'analyzing' | 'result';
 
 export default function CameraPage() {
   const [state, setState] = useState<CameraState>('idle');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
-  const [predictions, setPredictions] = useState<PredictionResult[]>([]);
+  const [predictionResults, setPredictionResults] = useState<PredictionResults | null>(null);
   const [modelProgress, setModelProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [modelLoadComplete, setModelLoadComplete] = useState(isModelLoaded);
@@ -68,7 +68,7 @@ export default function CameraPage() {
 
       // Run prediction
       const results = await predict(img);
-      setPredictions(results);
+      setPredictionResults(results);
       setState('result');
     } catch (err) {
       console.error('Prediction error:', err);
@@ -80,7 +80,7 @@ export default function CameraPage() {
   // Reset to camera view
   const handleRetake = useCallback(() => {
     setCapturedImage(null);
-    setPredictions([]);
+    setPredictionResults(null);
     setState('idle');
     setError(null);
   }, []);
@@ -185,10 +185,13 @@ export default function CameraPage() {
         </div>
       )}
 
-      {state === 'result' && capturedImage && (
+      {state === 'result' && capturedImage && predictionResults && (
         <ResultCard
           imageSrc={capturedImage}
-          predictions={predictions}
+          predictions={predictionResults.predictions}
+          entropy={predictionResults.entropy}
+          normalizedEntropy={predictionResults.normalizedEntropy}
+          margin={predictionResults.margin}
           onTryAgain={handleTryAgain}
         />
       )}

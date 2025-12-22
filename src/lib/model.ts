@@ -13,6 +13,19 @@ export interface Prediction {
 }
 
 /**
+ * Extended prediction results with uncertainty metrics
+ */
+export interface PredictionResults {
+  predictions: Prediction[];
+  /** Shannon entropy - higher means more uncertain (max ~1.6 for 5 classes) */
+  entropy: number;
+  /** Normalized entropy (0-1 scale, 1 = maximum uncertainty) */
+  normalizedEntropy: number;
+  /** Difference between top-1 and top-2 confidence */
+  margin: number;
+}
+
+/**
  * Model loading state
  */
 export interface ModelState {
@@ -83,6 +96,21 @@ export function isModelLoaded(): boolean {
 }
 
 /**
+ * Calculate Shannon entropy from probability distribution.
+ * Higher entropy = more uncertainty (model is confused).
+ * For 5 classes: max entropy = log2(5) ≈ 2.32
+ */
+function calculateEntropy(probabilities: number[]): number {
+  let entropy = 0;
+  for (const p of probabilities) {
+    if (p > 0) {
+      entropy -= p * Math.log2(p);
+    }
+  }
+  return entropy;
+}
+
+/**
  * Preprocess an image element for model input.
  *
  * @param imageElement - HTML image element or canvas with the flower image
@@ -108,19 +136,19 @@ function preprocessImage(
 }
 
 /**
- * Run inference on an image and get flower predictions.
+ * Run inference on an image and get flower predictions with uncertainty metrics.
  *
  * @param imageElement - HTML image element with the flower photo
- * @returns Array of predictions sorted by confidence (highest first)
+ * @returns Extended prediction results with entropy and margin
  */
 export async function predict(
   imageElement: HTMLImageElement | HTMLCanvasElement
-): Promise<Prediction[]> {
+): Promise<PredictionResults> {
   // Ensure model is loaded
   const model = await loadModel();
 
   // Preprocess and run inference
-  const predictions = tf.tidy(() => {
+  const rawPredictions = tf.tidy(() => {
     const inputTensor = preprocessImage(imageElement);
     const outputTensor = model.predict(inputTensor) as tf.Tensor;
 
@@ -128,16 +156,32 @@ export async function predict(
     return outputTensor.dataSync();
   });
 
+  // Calculate uncertainty metrics
+  const probabilities = Array.from(rawPredictions);
+  const entropy = calculateEntropy(probabilities);
+  const maxEntropy = Math.log2(FLOWER_LABELS.length); // ~2.32 for 5 classes
+  const normalizedEntropy = entropy / maxEntropy;
+
   // Map to labels and sort by confidence
-  const results: Prediction[] = FLOWER_LABELS.map((label, index) => ({
+  const predictions: Prediction[] = FLOWER_LABELS.map((label, index) => ({
     label,
-    confidence: predictions[index],
+    confidence: rawPredictions[index],
   }));
 
   // Sort descending by confidence
-  results.sort((a, b) => b.confidence - a.confidence);
+  predictions.sort((a, b) => b.confidence - a.confidence);
 
-  return results;
+  // Calculate margin between top-1 and top-2
+  const margin = predictions.length >= 2
+    ? predictions[0].confidence - predictions[1].confidence
+    : predictions[0]?.confidence ?? 0;
+
+  return {
+    predictions,
+    entropy,
+    normalizedEntropy,
+    margin,
+  };
 }
 
 /**
@@ -147,8 +191,8 @@ export async function getTopPredictions(
   imageElement: HTMLImageElement | HTMLCanvasElement,
   n: number = 3
 ): Promise<Prediction[]> {
-  const allPredictions = await predict(imageElement);
-  return allPredictions.slice(0, n);
+  const results = await predict(imageElement);
+  return results.predictions.slice(0, n);
 }
 
 /**

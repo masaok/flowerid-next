@@ -11,6 +11,12 @@ export interface PredictionResult {
 interface ResultCardProps {
   imageSrc: string;
   predictions: PredictionResult[];
+  /** Shannon entropy (0 = certain, ~2.3 = maximum uncertainty for 5 classes) */
+  entropy: number;
+  /** Normalized entropy (0-1 scale) */
+  normalizedEntropy: number;
+  /** Gap between top-1 and top-2 confidence */
+  margin: number;
   onTryAgain: () => void;
 }
 
@@ -21,7 +27,7 @@ interface ResultCardProps {
 // Minimum confidence threshold to consider a valid flower detection
 const CONFIDENCE_THRESHOLD = 0.5;
 
-export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProps) {
+export function ResultCard({ imageSrc, predictions, entropy, normalizedEntropy, margin, onTryAgain }: ResultCardProps) {
   const topPrediction = predictions[0];
   const isConfident = topPrediction && topPrediction.confidence >= CONFIDENCE_THRESHOLD;
   const flowerInfo = isConfident ? getFlowerInfo(topPrediction.label) : null;
@@ -153,6 +159,57 @@ export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProp
                 </div>
               );
             })}
+          </div>
+        </div>
+
+        {/* Uncertainty metrics */}
+        <div className="bg-white rounded-2xl shadow p-4 mb-4">
+          <h3 className="font-semibold text-gray-700 mb-3">Model Confidence</h3>
+          <div className="space-y-4">
+            {/* Certainty bar (inverse of normalized entropy) */}
+            <div>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="text-gray-600">Certainty</span>
+                <span className={`font-medium ${normalizedEntropy < 0.3 ? 'text-green-600' : normalizedEntropy < 0.6 ? 'text-yellow-600' : 'text-red-600'}`}>
+                  {((1 - normalizedEntropy) * 100).toFixed(0)}%
+                </span>
+              </div>
+              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-500 ${normalizedEntropy < 0.3 ? 'bg-green-500' : normalizedEntropy < 0.6 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                  style={{ width: `${(1 - normalizedEntropy) * 100}%` }}
+                />
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                {normalizedEntropy < 0.3 ? 'Model is confident in its prediction' : normalizedEntropy < 0.6 ? 'Model has some uncertainty' : 'Model is guessing'}
+              </p>
+            </div>
+
+            {/* Decision margin */}
+            <div>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="text-gray-600">Decision Margin</span>
+                <span className={`font-medium ${margin > 0.5 ? 'text-green-600' : margin > 0.2 ? 'text-yellow-600' : 'text-red-600'}`}>
+                  {(margin * 100).toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-500 ${margin > 0.5 ? 'bg-green-500' : margin > 0.2 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                  style={{ width: `${margin * 100}%` }}
+                />
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                Gap between top two predictions
+              </p>
+            </div>
+
+            {/* Raw entropy value */}
+            <div className="pt-2 border-t border-gray-100">
+              <p className="text-xs text-gray-400">
+                Entropy: {entropy.toFixed(3)} / {Math.log2(5).toFixed(3)} bits
+              </p>
+            </div>
           </div>
         </div>
       </div>
