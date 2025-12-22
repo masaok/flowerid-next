@@ -98,10 +98,9 @@ function preprocessImage(
     // Resize to model input size (224x224)
     tensor = tf.image.resizeBilinear(tensor, [IMG_SIZE, IMG_SIZE]);
 
-    // Convert to float and normalize to [0, 1]
-    // Note: MobileNetV3 with include_preprocessing=True handles normalization
-    // But we still need to ensure float32 and correct range
-    tensor = tensor.toFloat().div(255.0);
+    // Keep values in [0, 255] range as float32
+    // The model has a Rescaling layer that converts to [-1, 1] for MobileNetV2
+    tensor = tensor.toFloat();
 
     // Add batch dimension: [224, 224, 3] -> [1, 224, 224, 3]
     return tensor.expandDims(0) as tf.Tensor4D;

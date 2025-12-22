@@ -20,9 +20,6 @@ export default function CameraPage() {
   // Track if model loading has started
   const modelLoadStarted = useRef(false);
 
-  // Ref for the image element used in prediction
-  const imageRef = useRef<HTMLImageElement | null>(null);
-
 
   // Preload model on mount
   useEffect(() => {
@@ -52,25 +49,25 @@ export default function CameraPage() {
 
   // Run identification on captured image
   const handleIdentify = useCallback(async () => {
-    if (!capturedImage || !imageRef.current) return;
+    if (!capturedImage) return;
 
     setState('analyzing');
     setError(null);
 
     try {
-      // Wait for image to load
+      // Create a new Image object from the data URL
+      // This avoids issues with the DOM ref being unmounted when state changes
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
       await new Promise<void>((resolve, reject) => {
-        const img = imageRef.current!;
-        if (img.complete) {
-          resolve();
-        } else {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('Failed to load image'));
-        }
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = capturedImage;
       });
 
       // Run prediction
-      const results = await predict(imageRef.current);
+      const results = await predict(img);
       setPredictions(results);
       setState('result');
     } catch (err) {
@@ -158,7 +155,6 @@ export default function CameraPage() {
           <div className="flex-1 relative bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              ref={imageRef}
               src={capturedImage}
               alt="Captured flower"
               className="h-full w-full object-contain"
