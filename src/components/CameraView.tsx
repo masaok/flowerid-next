@@ -22,12 +22,9 @@ export function CameraView({ onCapture }: CameraViewProps) {
     startCamera();
   }, [startCamera]);
 
-  // Circle guide is 256px (h-64 w-64), crop with 10% margin
-  const CIRCLE_SIZE_CSS = 256;
-  const MARGIN_PERCENT = 0.1;
-
   const handleCapture = () => {
-    const imageData = captureImage(true, CIRCLE_SIZE_CSS, MARGIN_PERCENT);
+    // Crop to center square (70% of smallest video dimension)
+    const imageData = captureImage(true);
     if (imageData) {
       onCapture(imageData);
     }

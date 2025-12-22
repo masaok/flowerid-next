@@ -9,11 +9,7 @@ export interface UseCameraReturn {
   error: string | null;
   startCamera: () => Promise<void>;
   stopCamera: () => void;
-  captureImage: (
-    cropToCircle?: boolean,
-    circleSizeCss?: number,
-    marginPercent?: number
-  ) => string | null;
+  captureImage: (cropToCenter?: boolean) => string | null;
 }
 
 /**
@@ -139,18 +135,12 @@ export function useCamera(): UseCameraReturn {
 
   /**
    * Capture the current video frame as a base64 data URL.
-   * Optionally crops to a center square matching the viewfinder circle.
+   * Optionally crops to a center square for the viewfinder circle.
    *
-   * @param cropToCircle - If true, crops to the circle guide area + margin
-   * @param circleSizeCss - The CSS size of the circle guide in pixels (default 256)
-   * @param marginPercent - Extra margin around circle as percentage (default 0.1 = 10%)
+   * @param cropToCenter - If true, crops to center square (60% of smallest dimension)
    */
   const captureImage = useCallback(
-    (
-      cropToCircle: boolean = false,
-      circleSizeCss: number = 256,
-      marginPercent: number = 0.1
-    ): string | null => {
+    (cropToCenter: boolean = false): string | null => {
       const video = videoRef.current;
       const canvas = canvasRef.current;
 
@@ -163,44 +153,26 @@ export function useCamera(): UseCameraReturn {
         return null;
       }
 
-      if (!cropToCircle) {
+      const videoW = video.videoWidth;
+      const videoH = video.videoHeight;
+
+      if (!cropToCenter) {
         // Full frame capture
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        canvas.width = videoW;
+        canvas.height = videoH;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       } else {
-        // Calculate crop region based on object-cover behavior
-        const videoW = video.videoWidth;
-        const videoH = video.videoHeight;
-        const displayW = video.clientWidth;
-        const displayH = video.clientHeight;
+        // Crop to center square - use 70% of the smallest dimension
+        // This approach is consistent regardless of device/orientation
+        const minDimension = Math.min(videoW, videoH);
+        const cropSize = Math.round(minDimension * 0.7);
 
-        // object-cover scales to cover the container while maintaining aspect ratio
-        const videoAspect = videoW / videoH;
-        const displayAspect = displayW / displayH;
+        // Center the crop
+        const cropX = Math.round((videoW - cropSize) / 2);
+        const cropY = Math.round((videoH - cropSize) / 2);
 
-        // Calculate scale factor based on which dimension fills the display
-        const scale =
-          videoAspect > displayAspect
-            ? videoH / displayH // Video wider - height matches
-            : videoW / displayW; // Video taller - width matches
-
-        // Circle size in video pixels (with margin)
-        const circleSizeWithMargin = circleSizeCss * (1 + marginPercent);
-        const cropSizeVideo = circleSizeWithMargin * scale;
-
-        // Center of the crop region in video coordinates
-        const centerX = videoW / 2;
-        const centerY = videoH / 2;
-
-        // Crop region bounds
-        const cropX = Math.max(0, centerX - cropSizeVideo / 2);
-        const cropY = Math.max(0, centerY - cropSizeVideo / 2);
-        const cropW = Math.min(cropSizeVideo, videoW - cropX);
-        const cropH = Math.min(cropSizeVideo, videoH - cropY);
-
-        // Output as square
-        const outputSize = Math.round(cropSizeVideo);
+        // Output at model input size for consistency
+        const outputSize = 224;
         canvas.width = outputSize;
         canvas.height = outputSize;
 
@@ -208,8 +180,8 @@ export function useCamera(): UseCameraReturn {
           video,
           cropX,
           cropY,
-          cropW,
-          cropH,
+          cropSize,
+          cropSize,
           0,
           0,
           outputSize,
