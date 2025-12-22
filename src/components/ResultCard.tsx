@@ -18,10 +18,14 @@ interface ResultCardProps {
  * Card displaying the flower identification results.
  * Shows captured image, top prediction, confidence bars, and flower info.
  */
+// Minimum confidence threshold to consider a valid flower detection
+const CONFIDENCE_THRESHOLD = 0.5;
+
 export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProps) {
   const topPrediction = predictions[0];
-  const flowerInfo = topPrediction ? getFlowerInfo(topPrediction.label) : null;
-  const displayName = topPrediction ? getDisplayName(topPrediction.label) : 'Unknown';
+  const isConfident = topPrediction && topPrediction.confidence >= CONFIDENCE_THRESHOLD;
+  const flowerInfo = isConfident ? getFlowerInfo(topPrediction.label) : null;
+  const displayName = isConfident ? getDisplayName(topPrediction.label) : 'Unknown';
 
   // Determine confidence level for styling
   const getConfidenceColor = (confidence: number) => {
@@ -51,8 +55,29 @@ export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProp
 
       {/* Results section */}
       <div className="flex-1 overflow-y-auto p-4">
-        {/* Primary result */}
-        {topPrediction && (
+        {/* Not recognized state */}
+        {!isConfident && (
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
+            <div className="flex items-center gap-3 mb-4">
+              <span className="text-4xl">🤔</span>
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  Not Recognized
+                </h2>
+                <p className="text-sm text-gray-500">
+                  This doesn&apos;t look like a flower I know
+                </p>
+              </div>
+            </div>
+            <p className="text-gray-600 text-sm leading-relaxed">
+              Try taking a clearer photo of a daisy, dandelion, rose, sunflower, or tulip.
+              Make sure the flower is centered and well-lit.
+            </p>
+          </div>
+        )}
+
+        {/* Primary result - only show when confident */}
+        {isConfident && topPrediction && (
           <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
             <div className="flex items-center gap-3 mb-4">
               <span className="text-4xl">{flowerInfo?.emoji || '🌸'}</span>
