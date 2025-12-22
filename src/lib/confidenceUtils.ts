@@ -6,11 +6,11 @@
 // Detection thresholds - ALL must be met for a valid detection
 export const THRESHOLDS = {
   /** Top prediction must be >= this value */
-  confidence: 0.35,
+  confidence: 0.30,
   /** Normalized entropy must be < this value (model must be fairly certain) */
-  maxEntropy: 0.65,
+  maxEntropy: 0.80,
   /** Gap between top-2 predictions must be >= this value */
-  minMargin: 0.10,
+  minMargin: 0.08,
 } as const;
 
 // Display thresholds for color coding
