@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "trainedWith": "TensorFlow 2.19.0",
+  "convertedWith": "TensorFlow.js Converter v4.22.0",
+  "architecture": "MobileNetV2",
+  "classes": ["daisy", "dandelion", "roses", "sunflowers", "tulips"],
+  "inputSize": 224,
+  "lastUpdated": "2024-12-22"
+}
