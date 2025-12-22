@@ -162,10 +162,10 @@ export function useCamera(): UseCameraReturn {
         canvas.height = videoH;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       } else {
-        // Crop to center square - use 70% of the smallest dimension
-        // This approach is consistent regardless of device/orientation
+        // Crop to center square - use 90% of the smallest dimension
+        // This gives more context around the flower while still centering
         const minDimension = Math.min(videoW, videoH);
-        const cropSize = Math.round(minDimension * 0.7);
+        const cropSize = Math.round(minDimension * 0.9);
 
         // Center the crop
         const cropX = Math.round((videoW - cropSize) / 2);
