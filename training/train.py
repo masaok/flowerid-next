@@ -2,7 +2,7 @@
 """
 Flower Identifier Model Training Script
 
-This script downloads the TensorFlow Flowers dataset, trains a MobileNetV3-Small
+This script downloads the TensorFlow Flowers dataset, trains a MobileNetV2
 model using transfer learning, and exports it to TensorFlow.js format.
 
 The training process includes:
@@ -11,7 +11,7 @@ The training process includes:
 - Creating train/validation/test splits (80%/10%/10%)
 - Data augmentation (random flips, rotations, brightness, contrast) applied
   via the data pipeline (not in model architecture for clean TFJS export)
-- Transfer learning with MobileNetV3-Small backbone (ImageNet weights)
+- Transfer learning with MobileNetV2 backbone (ImageNet weights)
 - Training with early stopping and Adam optimizer
 - Model evaluation on test set
 - Exporting to SavedModel and TensorFlow.js formats
@@ -39,7 +39,7 @@ import numpy as np
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
-from tensorflow.keras.applications import MobileNetV3Small
+from tensorflow.keras.applications import MobileNetV2
 
 # Constants
 IMG_SIZE = 224
@@ -133,19 +133,21 @@ def create_datasets(data_dir):
 
 
 def create_model():
-    """Create the flower classification model using MobileNetV3-Small.
+    """Create the flower classification model using MobileNetV2.
 
-    Note: Augmentation is applied via the data pipeline (not in model architecture)
+    Note: MobileNetV2 is used instead of MobileNetV3 because the hard_swish
+    activation in MobileNetV3 is not supported by TensorFlow.js WebGL backend.
+    Augmentation is applied via the data pipeline (not in model architecture)
     to ensure clean export to TensorFlow.js format.
     """
-    print("Creating model with MobileNetV3-Small backbone...")
+    print("Creating model with MobileNetV2 backbone...")
 
-    # Load pre-trained MobileNetV3-Small without classification head
-    base_model = MobileNetV3Small(
+    # Load pre-trained MobileNetV2 without classification head
+    # MobileNetV2 uses ReLU6 which is fully supported in TensorFlow.js
+    base_model = MobileNetV2(
         input_shape=(IMG_SIZE, IMG_SIZE, 3),
         include_top=False,
-        weights='imagenet',
-        include_preprocessing=True  # Built-in normalization
+        weights='imagenet'
     )
 
     # Freeze all base layers
@@ -153,7 +155,9 @@ def create_model():
 
     # Build the model (clean architecture without augmentation layers)
     inputs = keras.Input(shape=(IMG_SIZE, IMG_SIZE, 3))
-    x = base_model(inputs, training=False)
+    # MobileNetV2 expects inputs in [-1, 1] range (images come in [0, 255])
+    x = layers.Rescaling(scale=1./127.5, offset=-1)(inputs)
+    x = base_model(x, training=False)
     x = layers.GlobalAveragePooling2D()(x)
     x = layers.Dropout(0.2)(x)
     outputs = layers.Dense(5, activation='softmax')(x)
