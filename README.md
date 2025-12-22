@@ -1,36 +1,121 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flower Identifier
+
+A mobile-first web app that identifies flowers using machine learning. Take a photo of a flower and get instant identification with confidence scores.
+
+## Features
+
+- **Camera Integration** - Uses device camera with back-camera preference for mobile
+- **Real-time ML Inference** - Runs entirely in the browser using TensorFlow.js
+- **Offline Capable** - PWA-ready with no server-side processing required
+- **5 Flower Types** - Identifies daisy, dandelion, rose, sunflower, and tulip
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Framework | Next.js 16 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| ML Runtime | TensorFlow.js |
+| Model | MobileNetV2 (transfer learning) |
+| Testing | Jest + React Testing Library |
+| Hooks | Husky (pre-commit CI) |
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────┐
+│                    Browser                          │
+├─────────────────────────────────────────────────────┤
+│  Camera API  →  Canvas Crop  →  TensorFlow.js      │
+│     ↓              ↓                ↓               │
+│  Video Stream   Square Image    MobileNetV2        │
+│                 (282×282px)     Predictions        │
+└─────────────────────────────────────────────────────┘
+```
+
+The model runs entirely client-side:
+1. Camera captures video stream
+2. On capture, image is cropped to the viewfinder circle
+3. TensorFlow.js preprocesses and runs inference
+4. Results display with confidence percentages
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+# Install dependencies
+pnpm install
+
+# Run development server
 pnpm dev
-# or
-bun dev
+
+# Open http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start development server |
+| `pnpm build` | Production build |
+| `pnpm test` | Run Jest tests |
+| `pnpm ci` | Type check + lint + test |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Training the Model
 
-## Learn More
+The model is pre-trained and included in `public/tfjs_model/`. To retrain:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cd training
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# Create virtual environment (recommended)
+python -m venv venv
+source venv/bin/activate
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Install dependencies
+pip install -r requirements.txt
 
-## Deploy on Vercel
+# Run training (~5 minutes on CPU)
+python train.py
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# Copy output to public directory
+cp tfjs_model/* ../public/tfjs_model/
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Training uses the [TensorFlow Flowers dataset](https://www.tensorflow.org/datasets/catalog/tf_flowers) (3,670 images across 5 classes) with MobileNetV2 transfer learning.
+
+## Project Structure
+
+```
+├── public/
+│   ├── tfjs_model/          # TensorFlow.js model files
+│   └── manifest.json        # PWA manifest
+├── src/
+│   ├── app/
+│   │   ├── page.tsx         # Home page
+│   │   └── camera/page.tsx  # Camera + identification
+│   ├── components/
+│   │   ├── CameraView.tsx   # Viewfinder with circle guide
+│   │   ├── ResultCard.tsx   # Prediction results display
+│   │   └── ...
+│   ├── hooks/
+│   │   └── useCamera.ts     # Camera access + capture
+│   └── lib/
+│       ├── model.ts         # TensorFlow.js inference
+│       └── flowers.ts       # Flower metadata
+└── training/
+    ├── train.py             # Model training script
+    └── requirements.txt     # Python dependencies
+```
+
+## Model Details
+
+- **Base Model**: MobileNetV2 (ImageNet pretrained)
+- **Input Size**: 224×224×3
+- **Output**: 5-class softmax (daisy, dandelion, roses, sunflowers, tulips)
+- **Size**: ~8.7MB (TFJS graph model)
+- **Accuracy**: ~87% on test set
+
+## License
+
+MIT
