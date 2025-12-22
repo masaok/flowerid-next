@@ -55,7 +55,7 @@ export function CameraView({ onCapture }: CameraViewProps) {
   }
 
   return (
-    <div className="relative h-full w-full bg-black">
+    <div className="relative h-screen-dynamic w-full bg-black">
       {/* Hidden canvas for capturing frames */}
       <canvas ref={canvasRef} className="hidden" />
 
@@ -93,7 +93,7 @@ export function CameraView({ onCapture }: CameraViewProps) {
       )}
 
       {/* Capture button */}
-      <div className="absolute bottom-8 left-0 right-0 flex justify-center pb-safe-area-inset-bottom">
+      <div className="absolute bottom-4 left-0 right-0 flex justify-center pb-safe-area-inset-bottom">
         <CaptureButton onClick={handleCapture} disabled={!isReady} />
       </div>
     </div>

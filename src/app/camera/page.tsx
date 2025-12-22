@@ -94,7 +94,7 @@ export default function CameraPage() {
   const showModelLoading = !modelLoadComplete;
 
   return (
-    <div className="h-screen w-full bg-black">
+    <div className="h-screen-dynamic w-full bg-black">
       {/* Model loading overlay */}
       {showModelLoading && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black">
@@ -162,7 +162,7 @@ export default function CameraPage() {
           </div>
 
           {/* Action buttons */}
-          <div className="flex gap-4 p-4 bg-black/90">
+          <div className="flex gap-4 p-4 pb-safe-area-inset-bottom bg-black/90">
             <button
               onClick={handleRetake}
               className="flex-1 py-4 rounded-full bg-gray-700 text-white font-semibold text-lg hover:bg-gray-600 transition-colors"

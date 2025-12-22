@@ -50,3 +50,4 @@ training/inference_saved_model/
 # IDE
 .vscode/
 .idea/
+.env*.local

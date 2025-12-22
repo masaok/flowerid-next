@@ -37,7 +37,7 @@ export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProp
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50">
+    <div className="flex flex-col h-screen-dynamic bg-gray-50">
       {/* Captured image */}
       <div className="relative aspect-square w-full bg-black">
         <Image
@@ -133,7 +133,7 @@ export function ResultCard({ imageSrc, predictions, onTryAgain }: ResultCardProp
       </div>
 
       {/* Action button */}
-      <div className="p-4 bg-white border-t">
+      <div className="p-4 pb-safe-area-inset-bottom bg-white border-t">
         <button
           onClick={onTryAgain}
           className="w-full py-4 bg-green-600 text-white rounded-full font-semibold text-lg hover:bg-green-700 active:scale-[0.98] transition-all"
