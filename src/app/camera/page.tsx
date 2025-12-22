@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { CameraView } from '@/components/CameraView';
-import { ResultCard, PredictionResult } from '@/components/ResultCard';
+import { ResultCard } from '@/components/ResultCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { loadModel, predict, isModelLoaded, type PredictionResults } from '@/lib/model';
 

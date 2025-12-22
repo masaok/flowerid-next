@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Footer } from '@/components/Footer';
 
 export default function Home() {
   return (
@@ -84,11 +85,7 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="py-6 text-center">
-        <p className="text-sm text-gray-400">
-          Powered by AI - Works offline
-        </p>
-      </footer>
+      <Footer />
     </div>
   );
 }
