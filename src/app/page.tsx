@@ -3,7 +3,7 @@ import { Footer } from '@/components/Footer';
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-green-50 to-white">
+    <div className="flex min-h-screen-dynamic flex-col bg-gradient-to-b from-green-50 to-white">
       {/* Hero section */}
       <main className="flex flex-1 flex-col items-center justify-center px-6 text-center">
         {/* Logo/Icon */}
